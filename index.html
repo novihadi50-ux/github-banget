@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>I Love You More Aidaa 🤍</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: black;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    /* Lingkaran teks */
+    .circle-text {
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      animation: rotate 12s linear infinite;
+    }
+    .circle-text span {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: 0 150px;
+      font-size: 20px;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-shadow: 0 0 8px pink, 0 0 15px white;
+    }
+    @keyframes rotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Canvas untuk heart -->
+  <canvas id="pinkboard"></canvas>
+
+  <!-- Text muter -->
+  <div class="circle-text" id="circle-text"></div>
+
+  <!-- Musik -->
+  <audio id="bg-music" autoplay loop>
+    <source src="Nadhif.mp3" type="audio/mpeg">
+    Browser kamu tidak mendukung audio.
+  </audio>
+
+  <script>
+    // Setting partikel
+    var settings = {
+      particles: { length: 500, duration: 2, velocity: 100, effect: -0.75, size: 30 },
+    };
+
+    (function () {
+      var b = 0;
+      var c = ["ms", "moz", "webkit", "o"];
+      for (var a = 0; a < c.length && !window.requestAnimationFrame; ++a) {
+        window.requestAnimationFrame = window[c[a] + "RequestAnimationFrame"];
+        window.cancelAnimationFrame =
+          window[c[a] + "CancelAnimationFrame"] ||
+          window[c[a] + "CancelRequestAnimationFrame"];
+      }
+      if (!window.requestAnimationFrame)
+        window.requestAnimationFrame = function (callback) {
+          var d = new Date().getTime();
+          var e = Math.max(0, 16 - (d - b));
+          var id = window.setTimeout(function () {
+            callback(d + e);
+          }, e);
+          b = d + e;
+          return id;
+        };
+      if (!window.cancelAnimationFrame)
+        window.cancelAnimationFrame = function (id) {
+          clearTimeout(id);
+        };
+    })();
+
+    // Point
+    function Point(x, y) {
+      this.x = x || 0;
+      this.y = y || 0;
+    }
+    Point.prototype.clone = function () {
+      return new Point(this.x, this.y);
+    };
+
+    // Particle
+    function Particle() {
+      this.position = new Point();
+      this.velocity = new Point();
+      this.acceleration = new Point();
+      this.age = 0;
+    }
+    Particle.prototype.initialize = function (x, y, dx, dy) {
+      this.position.x = x;
+      this.position.y = y;
+      this.velocity.x = dx;
+      this.velocity.y = dy;
+      this.acceleration.x = dx * settings.particles.effect;
+      this.acceleration.y = dy * settings.particles.effect;
+      this.age = 0;
+    };
+    Particle.prototype.update = function (dt) {
+      this.position.x += this.velocity.x * dt;
+      this.position.y += this.velocity.y * dt;
+      this.velocity.x += this.acceleration.x * dt;
+      this.velocity.y += this.acceleration.y * dt;
+      this.age += dt;
+    };
+    Particle.prototype.draw = function (ctx, image) {
+      function ease(t) { return --t * t * t + 1; }
+      var size = image.width * ease(this.age / settings.particles.duration);
+      ctx.globalAlpha = 1 - this.age / settings.particles.duration;
+      ctx.drawImage(
+        image,
+        this.position.x - size / 2,
+        this.position.y - size / 2,
+        size,
+        size
+      );
+    };
+
+    // Particle Pool
+    function ParticlePool(length) {
+      var particles = new Array(length);
+      for (var i = 0; i < particles.length; i++) particles[i] = new Particle();
+      var firstActive = 0, firstFree = 0, duration = settings.particles.duration;
+
+      this.add = function (x, y, dx, dy) {
+        particles[firstFree].initialize(x, y, dx, dy);
+        firstFree++;
+        if (firstFree == particles.length) firstFree = 0;
+        if (firstActive == firstFree) {
+          firstActive++;
+          if (firstActive == particles.length) firstActive = 0;
+        }
+      };
+
+      this.update = function (dt) {
+        if (firstActive < firstFree) {
+          for (var i = firstActive; i < firstFree; i++) particles[i].update(dt);
+        }
+        if (firstFree < firstActive) {
+          for (var i = firstActive; i < particles.length; i++) particles[i].update(dt);
+          for (var i = 0; i < firstFree; i++) particles[i].update(dt);
+        }
+        while (particles[firstActive].age >= duration && firstActive != firstFree) {
+          firstActive++;
+          if (firstActive == particles.length) firstActive = 0;
+        }
+      };
+
+      this.draw = function (ctx, image) {
+        if (firstActive < firstFree) {
+          for (var i = firstActive; i < firstFree; i++) particles[i].draw(ctx, image);
+        }
+        if (firstFree < firstActive) {
+          for (var i = firstActive; i < particles.length; i++) particles[i].draw(ctx, image);
+          for (var i = 0; i < firstFree; i++) particles[i].draw(ctx, image);
+        }
+      };
+    }
+
+    // Heart Animation
+    (function (canvas) {
+      var ctx = canvas.getContext("2d");
+      var pool = new ParticlePool(settings.particles.length);
+      var particleRate = settings.particles.length / settings.particles.duration;
+      var time;
+
+      function pointOnHeart(t) {
+        return new Point(
+          160 * Math.pow(Math.sin(t), 3),
+          130 * Math.cos(t) -
+            50 * Math.cos(2 * t) -
+            20 * Math.cos(3 * t) -
+            10 * Math.cos(4 * t) +
+            25
+        );
+      }
+
+      // buat gambar partikel berbentuk hati
+      var image = (function () {
+        var canvas2 = document.createElement("canvas"),
+          ctx2 = canvas2.getContext("2d");
+        canvas2.width = settings.particles.size;
+        canvas2.height = settings.particles.size;
+        function to(t) {
+          var point = pointOnHeart(t);
+          point.x = settings.particles.size / 2 + (point.x * settings.particles.size) / 350;
+          point.y = settings.particles.size / 2 - (point.y * settings.particles.size) / 350;
+          return point;
+        }
+        ctx2.beginPath();
+        var t = -Math.PI;
+        var point = to(t);
+        ctx2.moveTo(point.x, point.y);
+        while (t < Math.PI) {
+          t += 0.01;
+          point = to(t);
+          ctx2.lineTo(point.x, point.y);
+        }
+        ctx2.closePath();
+        ctx2.fillStyle = "#ea80b0";
+        ctx2.fill();
+        var img = new Image();
+        img.src = canvas2.toDataURL();
+        return img;
+      })();
+
+      function render() {
+        requestAnimationFrame(render);
+        var newTime = new Date().getTime() / 1000;
+        var dt = newTime - (time || newTime);
+        time = newTime;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        var amount = particleRate * dt;
+        for (var i = 0; i < amount; i++) {
+          var pos = pointOnHeart(Math.PI - 2 * Math.PI * Math.random());
+          var dir = pos.clone();
+          var len = Math.sqrt(dir.x * dir.x + dir.y * dir.y);
+          dir.x /= len;
+          dir.y /= len;
+          pool.add(
+            canvas.width / 2 + pos.x,
+            canvas.height / 2 - pos.y,
+            dir.x * settings.particles.velocity,
+            -dir.y * settings.particles.velocity
+          );
+        }
+        pool.update(dt);
+        pool.draw(ctx, image);
+      }
+
+      function onResize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.onresize = onResize;
+      onResize();
+      render();
+    })(document.getElementById("pinkboard"));
+
+    // Bikin teks muter di sekitar love
+    const text = "I LOVE YOU MORE AIDAA 🤍 ";
+    const circle = document.getElementById("circle-text");
+    const degStep = 360 / text.length;
+    for (let i = 0; i < text.length; i++) {
+      let span = document.createElement("span");
+      span.innerText = text[i];
+      span.style.transform = `rotate(${i * degStep}deg)`;
+      circle.appendChild(span);
+    }
+
+    // Auto play music fix
+    document.addEventListener("click", function () {
+      var music = document.getElementById("bg-music");
+      if (music.paused) {
+        music.play();
+      }
+    });
+  </script>
+</body>
+</html>
